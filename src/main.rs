@@ -1,5 +1,8 @@
 use std::sync::Arc;
 
+use vello::peniko;
+use vello::wgpu;
+
 use vello::util::{RenderContext, RenderSurface};
 use vello::{Renderer, RendererOptions, Scene};
 use winit::application::ApplicationHandler;
@@ -66,7 +69,53 @@ impl ApplicationHandler for App {
             WindowEvent::CloseRequested => {
                 event_loop.exit();
             }
-            WindowEvent::RedrawRequested => {}
+            WindowEvent::RedrawRequested => {
+                let window = self.window.as_ref().unwrap();
+                let surface = self.surface.as_mut().unwrap();
+                let renderer = self.renderer.as_mut().unwrap();
+                let device_handle = &self.context.devices[surface.dev_id];
+
+                let scene = &self.scene;
+                let device = &device_handle.device;
+                let queue = &device_handle.queue;
+                let texture = &surface.target_view;
+
+                let params = vello::RenderParams {
+                    base_color: peniko::Color::from_rgb8(255, 0, 0),
+                    width: surface.config.width,
+                    height: surface.config.height,
+                    antialiasing_method: vello::AaConfig::Area, // reconsider choices
+                };
+
+                renderer
+                    .render_to_texture(device, queue, scene, texture, &params)
+                    .expect("todo!");
+
+                let surface_texture = match surface.surface.get_current_texture() {
+                    wgpu::CurrentSurfaceTexture::Success(texture) => texture,
+                    _ => {
+                        self.context.configure_surface(surface);
+                        window.request_redraw();
+                        return;
+                    }
+                };
+
+                let screen_view = surface_texture
+                    .texture
+                    .create_view(&wgpu::TextureViewDescriptor::default());
+
+                let mut encoder =
+                    device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
+
+                surface
+                    .blitter
+                    .copy(device, &mut encoder, texture, &screen_view);
+
+                queue.submit([encoder.finish()]);
+                queue.present(surface_texture);
+
+                device.poll(wgpu::PollType::Poll).expect("todo!");
+            }
             _ => (),
         }
     }
