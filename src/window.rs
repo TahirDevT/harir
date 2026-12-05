@@ -24,6 +24,42 @@ pub fn create_render_surface(
     .unwrap()
 }
 
+pub fn resize_surface(
+    context: &mut RenderContext,
+    surface: &mut RenderSurface<'static>,
+    width: u32,
+    height: u32,
+) {
+    if width == 0 || height == 0 {
+        return;
+    }
+
+    let device = &context.devices[surface.dev_id].device;
+    let target_format = surface.target_texture.format();
+
+    let target_texture = device.create_texture(&wgpu::TextureDescriptor {
+        label: Some("vello target texture"),
+        size: wgpu::Extent3d {
+            width,
+            height,
+            depth_or_array_layers: 1,
+        },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format: target_format,
+        usage: wgpu::TextureUsages::STORAGE_BINDING | wgpu::TextureUsages::TEXTURE_BINDING,
+        view_formats: &[],
+    });
+
+    surface.target_view = target_texture.create_view(&wgpu::TextureViewDescriptor::default());
+    surface.target_texture = target_texture;
+    surface.config.width = width;
+    surface.config.height = height;
+
+    context.configure_surface(surface);
+}
+
 pub fn present_texture(
     context: &mut RenderContext,
     surface: &mut RenderSurface<'static>,

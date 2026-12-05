@@ -3,18 +3,24 @@ use taffy::{
     style_helpers::{self, length},
     AlignItems, Dimension, NodeId, Rect, Size, Style, TaffyTree,
 };
+use vello::{kurbo, peniko};
+
+pub trait Widget {
+    fn build(&self, taffy: &mut TaffyTree<()>) -> Result<NodeId, taffy::TaffyError>;
+    fn draw(&self, scene: &mut vello::Scene, taffy: &TaffyTree<()>, node: NodeId);
+}
 
 pub struct Button {
-    pub label: String,
+    pub text: String,
     pub size: ButtonSize,
 }
 
 impl Button {
-    pub fn new(label: String, size: ButtonSize) -> Self {
-        Self { label, size }
+    pub fn new(text: String, size: ButtonSize) -> Self {
+        Self { text, size }
     }
 
-    pub fn build(&self, taffy: &mut TaffyTree<()>) -> Result<NodeId, taffy::TaffyError> {
+    pub fn build_node(&self, taffy: &mut TaffyTree<()>) -> Result<NodeId, taffy::TaffyError> {
         let mut children = Vec::new();
 
         let font_height = match self.size {
@@ -26,7 +32,7 @@ impl Button {
         };
         let label_style = Style {
             size: Size {
-                width: length((self.label.len() * 16) as f64),
+                width: length((self.text.len() * 16) as f64),
                 height: length(font_height),
             },
             ..Default::default()
@@ -74,6 +80,29 @@ impl Button {
         };
 
         taffy.new_with_children(button_style, &children)
+    }
+}
+
+impl Widget for Button {
+    fn build(&self, taffy: &mut TaffyTree<()>) -> Result<NodeId, taffy::TaffyError> {
+        self.build_node(taffy)
+    }
+
+    fn draw(&self, scene: &mut vello::Scene, taffy: &TaffyTree<()>, node: NodeId) {
+        let layout = taffy.layout(node).unwrap();
+
+        let shape = kurbo::Rect::from_origin_size(
+            (layout.location.x as f64, layout.location.y as f64),
+            (layout.size.width as f64, layout.size.height as f64),
+        );
+
+        scene.fill(
+            peniko::Fill::NonZero,
+            kurbo::Affine::IDENTITY,
+            peniko::BrushRef::Solid(peniko::Color::from_rgb8(255, 255, 255)),
+            None,
+            &shape,
+        );
     }
 }
 
