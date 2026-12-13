@@ -8,8 +8,10 @@ use components::{Button, Scaffold};
 use tokens::ButtonSize;
 use vello::peniko;
 
+use crate::tokens::ButtonShape;
+
 fn main() {
-    let button = Button::new("hello".to_string(), ButtonSize::Medium);
+    let button = Button::new("hello".to_string(), ButtonSize::Large, ButtonShape::Square);
     let scaffold = Scaffold::new(vec![Box::new(button)]);
 
     let mut app = App::new()

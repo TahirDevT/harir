@@ -9,6 +9,28 @@ pub enum ButtonSize {
 }
 
 #[derive(Debug, Copy, Clone, PartialEq, Eq)]
+pub enum ButtonShape {
+    Round,
+    Square,
+    Pressed,
+}
+
+#[derive(Debug, Copy, Clone, PartialEq, Eq)]
+pub enum ButtonVariant {
+    Elevated,
+    Filled,
+    Tonal,
+    Outlined,
+    Text,
+}
+
+#[derive(Debug, Copy, Clone, PartialEq, Eq)]
+pub enum SmallButtonPadding {
+    Default, // Recommended. 16dp
+    Long,    // Not recommended. 24dp
+}
+
+#[derive(Debug, Copy, Clone, PartialEq, Eq)]
 pub enum ButtonGroupVariant {
     Standard,
     Connected,

@@ -1,4 +1,6 @@
-use crate::tokens::{ButtonGroupVariant, ButtonSize, IconButtonWidth};
+#![allow(unused)]
+
+use crate::tokens::{ButtonGroupVariant, ButtonShape, ButtonSize, IconButtonWidth};
 use taffy::{
     style_helpers::{self, length},
     AlignItems, Dimension, NodeId, Rect, Size, Style, TaffyTree,
@@ -58,7 +60,7 @@ impl Widget for Scaffold {
         let children = taffy.children(node)?;
 
         for (child, child_node) in self.children.iter().zip(children.iter()) {
-            child.draw(scene, taffy, *child_node).unwrap();
+            child.draw(scene, taffy, *child_node)?;
         }
 
         Ok(())
@@ -68,11 +70,16 @@ impl Widget for Scaffold {
 pub struct Button {
     pub text: String,
     pub size: ButtonSize,
+    pub corner_size: ButtonShape,
 }
 
 impl Button {
-    pub fn new(text: String, size: ButtonSize) -> Self {
-        Self { text, size }
+    pub fn new(text: String, size: ButtonSize, corner_size: ButtonShape) -> Self {
+        Self {
+            text,
+            size,
+            corner_size,
+        }
     }
 
     pub fn build_node(&self, taffy: &mut TaffyTree<()>) -> Result<NodeId, taffy::TaffyError> {
@@ -95,38 +102,51 @@ impl Button {
         let label = taffy.new_leaf(label_style)?;
         children.push(label);
 
-        let hpadding = match self.size {
+        let button_hpadding = match self.size {
             ButtonSize::Xsmall => 12,
             ButtonSize::Small => 16,
             ButtonSize::Medium => 24,
             ButtonSize::Large => 48,
             ButtonSize::Xlarge => 64,
         };
-        let vpadding = match self.size {
+        let button_vpadding = match self.size {
             ButtonSize::Xsmall => 6,
             ButtonSize::Small => 10,
             ButtonSize::Medium => 16,
             ButtonSize::Large => 32,
             ButtonSize::Xlarge => 48,
         };
-        let height = match self.size {
-            ButtonSize::Xsmall => 48,
-            ButtonSize::Small => 48,
-            ButtonSize::Medium => 56,
-            ButtonSize::Large => 96,
-            ButtonSize::Xlarge => 136,
-        };
+
         let button_style = Style {
             padding: Rect {
-                left: length(hpadding),
-                right: length(hpadding),
-                top: length(vpadding),
-                bottom: length(vpadding),
+                left: length(button_hpadding),
+                right: length(button_hpadding),
+                top: length(button_vpadding),
+                bottom: length(button_vpadding),
             },
             size: Size {
                 width: Dimension::auto(),
-                height: length(height), // Visually, Small is 40dp and Xsmall is 32dp in height
+                height: Dimension::auto(),
             },
+            align_self: Some(taffy::AlignSelf::CENTER),
+            align_items: AlignItems {
+                safety: taffy::AlignmentSafety::Default,
+                keyword: taffy::AlignItemsKeyword::Center,
+            },
+            ..Default::default()
+        };
+        let button = taffy.new_with_children(button_style, &children)?;
+
+        let container_height = match self.size {
+            ButtonSize::Xsmall | ButtonSize::Small => length(48.0),
+            _ => Dimension::auto(),
+        };
+        let container_style = Style {
+            size: Size {
+                width: Dimension::auto(),
+                height: container_height,
+            },
+            align_self: Some(taffy::AlignSelf::FLEX_START),
             align_items: AlignItems {
                 safety: taffy::AlignmentSafety::Default,
                 keyword: taffy::AlignItemsKeyword::Center,
@@ -134,7 +154,7 @@ impl Button {
             ..Default::default()
         };
 
-        taffy.new_with_children(button_style, &children)
+        taffy.new_with_children(container_style, &[button])
     }
 }
 
@@ -149,12 +169,41 @@ impl Widget for Button {
         taffy: &TaffyTree<()>,
         node: NodeId,
     ) -> Result<(), taffy::TaffyError> {
-        let layout = taffy.layout(node)?;
+        let container_layout = taffy.layout(node)?;
+        let button_node = taffy.children(node)?[0];
+        let button_layout = taffy.layout(button_node)?;
 
-        let shape = kurbo::Rect::from_origin_size(
-            (layout.location.x as f64, layout.location.y as f64),
-            (layout.size.width as f64, layout.size.height as f64),
-        );
+        let radii = match self.corner_size {
+            ButtonShape::Round => match self.size {
+                ButtonSize::Xsmall => 16.0,
+                ButtonSize::Small => 20.0,
+                ButtonSize::Medium => 28.0,
+                ButtonSize::Large => 48.0,
+                ButtonSize::Xlarge => 68.0,
+            },
+            ButtonShape::Square => match self.size {
+                ButtonSize::Xsmall => 12.0,
+                ButtonSize::Small => 12.0,
+                ButtonSize::Medium => 16.0,
+                ButtonSize::Large => 28.0,
+                ButtonSize::Xlarge => 28.0,
+            },
+            ButtonShape::Pressed => match self.size {
+                ButtonSize::Xsmall => 8.0,
+                ButtonSize::Small => 8.0,
+                ButtonSize::Medium => 12.0,
+                ButtonSize::Large => 16.0,
+                ButtonSize::Xlarge => 16.0,
+            },
+        };
+
+        let x = (container_layout.location.x + button_layout.location.x) as f64;
+        let y = (container_layout.location.y + button_layout.location.y) as f64;
+        let width = button_layout.size.width as f64;
+        let height = button_layout.size.height as f64;
+
+        let shape = kurbo::Rect::from_origin_size((x, y), (width, height))
+            .to_rounded_rect(kurbo::RoundedRectRadii::from_single_radius(radii));
 
         scene.fill(
             peniko::Fill::NonZero,
