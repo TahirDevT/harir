@@ -38,7 +38,7 @@ impl Default for App {
             root_node: None,
             width: 800.0,
             height: 600.0,
-            background_color: peniko::Color::from_rgb8(20, 18, 24),
+            background_color: peniko::Color::from_rgb8(255, 255, 255),
         }
     }
 }
@@ -64,10 +64,12 @@ impl App {
         self
     }
 
-    pub fn run(&mut self) {
-        let event_loop = EventLoop::new().unwrap();
+    pub fn run(&mut self) -> Result<(), winit::error::EventLoopError> {
+        let event_loop = EventLoop::new()?;
         event_loop.set_control_flow(ControlFlow::Wait);
         event_loop.run_app(self).unwrap();
+
+        Ok(())
     }
 
     fn update_layout(&mut self, width: u32, height: u32) {
@@ -90,14 +92,14 @@ impl App {
             .unwrap();
 
         self.scene.reset();
-        root.draw(&mut self.scene, &self.taffy, node);
+        root.draw(&mut self.scene, &self.taffy, node).unwrap();
     }
 }
 
 impl ApplicationHandler for App {
     fn resumed(&mut self, event_loop: &ActiveEventLoop) {
-        let window = create_window(event_loop, self.width, self.height);
-        let surface = create_render_surface(&mut self.context, window.clone());
+        let window = create_window(event_loop, self.width, self.height).unwrap();
+        let surface = create_render_surface(&mut self.context, window.clone()).unwrap();
         let device_handle = &self.context.devices[surface.dev_id];
         let renderer = Renderer::new(&device_handle.device, RendererOptions::default()).unwrap();
 
@@ -155,15 +157,13 @@ impl ApplicationHandler for App {
 
                 present_texture(&mut self.context, surface, &window);
             }
-            WindowEvent::Resized(new_size) => {
-                if new_size.width > 0 && new_size.height > 0 {
-                    if let Some(surface) = self.surface.as_mut() {
-                        resize_surface(&mut self.context, surface, new_size.width, new_size.height);
-                    }
-                    self.update_layout(new_size.width, new_size.height);
-                    if let Some(window) = self.window.as_ref() {
-                        window.request_redraw();
-                    }
+            WindowEvent::Resized(new_size) if new_size.width > 0 && new_size.height > 0 => {
+                if let Some(surface) = self.surface.as_mut() {
+                    resize_surface(&mut self.context, surface, new_size.width, new_size.height);
+                }
+                self.update_layout(new_size.width, new_size.height);
+                if let Some(window) = self.window.as_ref() {
+                    window.request_redraw();
                 }
             }
             _ => (),

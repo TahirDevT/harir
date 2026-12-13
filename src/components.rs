@@ -7,7 +7,62 @@ use vello::{kurbo, peniko};
 
 pub trait Widget {
     fn build(&self, taffy: &mut TaffyTree<()>) -> Result<NodeId, taffy::TaffyError>;
-    fn draw(&self, scene: &mut vello::Scene, taffy: &TaffyTree<()>, node: NodeId);
+    fn draw(
+        &self,
+        scene: &mut vello::Scene,
+        taffy: &TaffyTree<()>,
+        node: NodeId,
+    ) -> Result<(), taffy::TaffyError>;
+}
+
+pub struct Scaffold {
+    pub children: Vec<Box<dyn Widget>>,
+}
+
+impl Scaffold {
+    pub fn new(children: Vec<Box<dyn Widget>>) -> Self {
+        Self { children }
+    }
+
+    pub fn build_node(&self, taffy: &mut TaffyTree<()>) -> Result<NodeId, taffy::TaffyError> {
+        let mut children = Vec::new();
+
+        for child in &self.children {
+            let id = child.build(taffy)?;
+            children.push(id);
+        }
+
+        let style = Style {
+            size: Size {
+                width: style_helpers::percent(1.0),
+                height: style_helpers::percent(1.0),
+            },
+            ..Default::default()
+        };
+
+        taffy.new_with_children(style, &children)
+    }
+}
+
+impl Widget for Scaffold {
+    fn build(&self, taffy: &mut TaffyTree<()>) -> Result<NodeId, taffy::TaffyError> {
+        self.build_node(taffy)
+    }
+
+    fn draw(
+        &self,
+        scene: &mut vello::Scene,
+        taffy: &TaffyTree<()>,
+        node: NodeId,
+    ) -> Result<(), taffy::TaffyError> {
+        let children = taffy.children(node)?;
+
+        for (child, child_node) in self.children.iter().zip(children.iter()) {
+            child.draw(scene, taffy, *child_node).unwrap();
+        }
+
+        Ok(())
+    }
 }
 
 pub struct Button {
@@ -88,8 +143,13 @@ impl Widget for Button {
         self.build_node(taffy)
     }
 
-    fn draw(&self, scene: &mut vello::Scene, taffy: &TaffyTree<()>, node: NodeId) {
-        let layout = taffy.layout(node).unwrap();
+    fn draw(
+        &self,
+        scene: &mut vello::Scene,
+        taffy: &TaffyTree<()>,
+        node: NodeId,
+    ) -> Result<(), taffy::TaffyError> {
+        let layout = taffy.layout(node)?;
 
         let shape = kurbo::Rect::from_origin_size(
             (layout.location.x as f64, layout.location.y as f64),
@@ -103,6 +163,8 @@ impl Widget for Button {
             None,
             &shape,
         );
+
+        Ok(())
     }
 }
 
@@ -149,6 +211,7 @@ impl ButtonGroup {
         } else {
             base_gap
         };
+
         let style = Style {
             gap: Size {
                 width: length(gap_width),

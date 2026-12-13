@@ -55,7 +55,7 @@
 
     harir = craneLib.buildPackage (commonArgs // {
       inherit cargoArtifacts;
-      
+
       postFixup = ''
         if [ -x "$out/bin/harir" ]; then
           wrapProgram "$out/bin/harir" \
@@ -64,34 +64,37 @@
         fi
       '';
     });
-
   in {
     packages.${system}.default = harir;
 
-    devShells.${system}.default = pkgs.mkShell {
+    checks.${system} = {
+      inherit harir;
+      harir-clippy = craneLib.cargoClippy (commonArgs // {
+        inherit cargoArtifacts;
+        cargoClippyExtraArgs = "--all-targets -- -D warnings";
+      });
+    };
+
+    devShells.${system}.default = craneLib.devShell {
       inputsFrom = [ harir ];
 
       packages = with pkgs; [
-        rustToolchain
         rustfmt
         clippy
         clang
         mold
+        gh
       ];
 
-      env = {
-        RUST_SRC_PATH = "${rustToolchain}/lib/rustlib/src/rust/library";
-        LD_LIBRARY_PATH = "${pkgs.lib.makeLibraryPath commonArgs.buildInputs}:/run/opengl-driver/lib";
-        WINIT_UNIX_BACKEND = "wayland";
-
-        CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER = "clang";
-        RUSTFLAGS = "-C link-arg=-fuse-ld=mold -Z share-generics=y";
-      };
+      RUST_SRC_PATH = "${rustToolchain}/lib/rustlib/src/rust/library";
+      LD_LIBRARY_PATH = "${pkgs.lib.makeLibraryPath commonArgs.buildInputs}:/run/opengl-driver/lib";
+      WINIT_UNIX_BACKEND = "wayland";
+      CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER = "clang";
+      RUSTFLAGS = "-C link-arg=-fuse-ld=mold -Z share-generics=y";
+      RUST_BACKTRACE = "1";
 
       shellHook = ''
-        export RUST_BACKTRACE=1
         echo "dev environment ready"
-
         if [[ $- == *i* ]]; then
           exec fish
         fi
@@ -99,4 +102,3 @@
     };
   };
 }
-

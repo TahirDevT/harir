@@ -4,16 +4,21 @@ use vello::wgpu;
 use winit::event_loop::ActiveEventLoop;
 use winit::window::Window;
 
-pub fn create_window(event_loop: &ActiveEventLoop, width: f64, height: f64) -> Arc<Window> {
+pub fn create_window(
+    event_loop: &ActiveEventLoop,
+    width: f64,
+    height: f64,
+) -> Result<Arc<Window>, winit::error::OsError> {
     let attributes =
         Window::default_attributes().with_inner_size(winit::dpi::LogicalSize::new(width, height));
-    Arc::new(event_loop.create_window(attributes).unwrap())
+    let window = event_loop.create_window(attributes)?;
+    Ok(Arc::new(window))
 }
 
 pub fn create_render_surface(
     context: &mut RenderContext,
     window: Arc<Window>,
-) -> RenderSurface<'static> {
+) -> Result<RenderSurface<'static>, vello::Error> {
     let size = window.inner_size();
     pollster::block_on(context.create_surface(
         window,
@@ -21,7 +26,6 @@ pub fn create_render_surface(
         size.height,
         wgpu::PresentMode::AutoVsync,
     ))
-    .unwrap()
 }
 
 pub fn resize_surface(
@@ -38,7 +42,7 @@ pub fn resize_surface(
     let target_format = surface.target_texture.format();
 
     let target_texture = device.create_texture(&wgpu::TextureDescriptor {
-        label: Some("vello target texture"),
+        label: None,
         size: wgpu::Extent3d {
             width,
             height,
